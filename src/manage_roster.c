@@ -247,34 +247,35 @@ void on_roster_tree_view_row_activated(GtkTreeView *view, GtkTreePath *path,
 
 void delete_node(xmlNode * a_node)
 {
-	//xmlChar *id;
-	xmlNode *cur_node = NULL;
-	//xmlNodePtr newnode;		// xmlNewTextChild return a pointer to next node
+	xmlNode *cur_node = a_node;
+	xmlNode *next;
 
-	for (cur_node = a_node; cur_node; cur_node = cur_node->next)
+	while (cur_node)
 	{
-		if ( cur_node->type == XML_ELEMENT_NODE )
+		next = cur_node->next;   /* memorise avant tout unlink/free */
+
+		if (cur_node->type == XML_ELEMENT_NODE &&
+		    !xmlStrcmp(cur_node->name, (const xmlChar *)"locomotive"))
 		{
-		/*  ID / Name  */
-			//printf(" name %s \n", cur_node->name);
-		if ((!xmlStrcmp(cur_node->name, (const xmlChar *)"locomotive"))) {
+			xmlChar *id = xmlGetProp(cur_node, (const xmlChar *)"id");
+			int match = (id != NULL && !xmlStrcmp(id, (const xmlChar *)ID));
+			xmlFree(id);         /* xmlFree(NULL) est sans danger */
 
-			xmlChar *id = xmlGetProp(cur_node, (xmlChar *) "id");
-			// printf(" loc id: %s \n", id);
-
-			if ((!xmlStrcmp(id, (const xmlChar *)ID)))
+			if (match)
 			{
 #if DEBUG == 1
-				printf(" delete_node found id for %s \n", ID) ;
+				printf(" delete_node found id for %s \n", ID);
 #endif
 				xmlUnlinkNode(cur_node);
 				xmlFreeNode(cur_node);
+				cur_node = next;
+				continue;        /* ne plus toucher au noeud libere */
 			}
-		}  // end if locomotive
+		}
 
-	  }  // end if type == XML_ELEMENT_NODE
 		delete_node(cur_node->children);
-    }		// end for
+		cur_node = next;
+	}
 }
 
 void on_btn_delete_clicked()

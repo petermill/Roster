@@ -30,7 +30,7 @@
 #include <libxml/tree.h>
 
 #include "GTK_pointer.h"
-
+#include "turnouts_page.h"
 
 char *roster = "../../roster.xml";
 
