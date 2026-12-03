@@ -172,6 +172,61 @@ typedef  enum
     	gtk_widget_destroy(dlg);
     }
 
+    /* valeur numerique d'une adresse ; -1 si vide, nulle ou non numerique (pas de controle) */
+    static long parse_address(const char *txt)
+    {
+    	gchar *t = g_strstrip(g_strdup(txt ? txt : ""));
+    	char *end = NULL;
+    	long v = -1;
+
+    	if (t[0] != '\0') {
+    		v = strtol(t, &end, 10);
+    		if (*end != '\0' || v <= 0) v = -1;
+    	}
+    	g_free(t);
+    	return v;
+    }
+
+    /* premiere <locomotive> (autre que 'exclude') qui porte cette adresse */
+    static xmlNodePtr find_loco_by_address(xmlNode *a_node, long addr, xmlNodePtr exclude)
+    {
+    	for (xmlNode *n = a_node; n; n = n->next)
+    	{
+    		if (n->type != XML_ELEMENT_NODE) continue;
+    		if (!xmlStrcmp(n->name, (const xmlChar *)"locomotive"))
+    		{
+    			if (n != exclude) {
+    				xmlChar *v = xmlGetProp(n, (const xmlChar *)"dccAddress");
+    				long a = parse_address(v ? (const char *)v : "");
+    				if (v) xmlFree(v);
+    				if (a == addr) return n;
+    			}
+    			continue;   /* pas de locomotive dans une locomotive */
+    		}
+    		xmlNodePtr r = find_loco_by_address(n->children, addr, exclude);
+    		if (r) return r;
+    	}
+    	return NULL;
+    }
+
+    /* 1 (et message) si l'adresse est deja prise par une autre loco, 0 sinon */
+    static int address_conflict(xmlNode *root, const char *txt, xmlNodePtr exclude)
+    {
+    	long addr = parse_address(txt);
+    	if (addr < 0) return 0;
+
+    	xmlNodePtr other = find_loco_by_address(root, addr, exclude);
+    	if (other == NULL) return 0;
+
+    	xmlChar *name = xmlGetProp(other, (const xmlChar *)"id");
+    	gchar *msg = g_strdup_printf("L'adresse %ld est déjà utilisée par la loco « %s ».",
+    	                             addr, name ? (const char *)name : "?");
+    	show_error(msg);
+    	g_free(msg);
+    	if (name) xmlFree(name);
+    	return 1;
+    }
+
 void on_roster_tree_view_row_activated(GtkTreeView *view, GtkTreePath *path,
 		                        GtkTreeViewColumn *col, gpointer userdata)
 {
@@ -453,6 +508,11 @@ void on_btn_new_clicked()
 		xmlFreeDoc(doc);
 		return;
 	}
+	if (address_conflict(root_element, gtk_entry_get_text(ent_add), NULL)) {
+				xmlFreeDoc(doc);
+				return;
+			}
+
 	if (find_loco_by_id(root_element, newid) != NULL) {
 		show_error("Cet identifiant existe déjà dans le roster.");
 		xmlFreeDoc(doc);
@@ -530,6 +590,21 @@ void on_btn_edit_clicked()
 		g_print("edit: l'id '%s' existe deja\n", newid);
 		xmlFreeDoc(doc);
 		return;
+	}
+
+	/* controle seulement si l'adresse change (un doublon deja present ne bloque pas
+		   la modification des autres champs) */
+	{
+		xmlChar *old = xmlGetProp(loco, (const xmlChar *)"dccAddress");
+		long a_old = parse_address(old ? (const char *)old : "");
+		if (old) xmlFree(old);
+		long a_new = parse_address(gtk_entry_get_text(ent_add));
+
+		if (a_new != a_old &&
+			address_conflict(root_element, gtk_entry_get_text(ent_add), loco)) {
+			xmlFreeDoc(doc);
+			return;
+		}
 	}
 
 	xmlSetProp(loco, (const xmlChar *)"id",         (const xmlChar *)newid);
