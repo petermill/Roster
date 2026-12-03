@@ -172,6 +172,14 @@ typedef  enum
     	gtk_widget_destroy(dlg);
     }
 
+    /* retire les espaces au debut et a la fin du texte d'un champ */
+    static void strip_entry(GtkEntry *e)
+    {
+    	gchar *t = g_strstrip(g_strdup(gtk_entry_get_text(e)));
+    	gtk_entry_set_text(e, t);
+    	g_free(t);
+    }
+
     /* valeur numerique d'une adresse ; -1 si vide, nulle ou non numerique (pas de controle) */
     static long parse_address(const char *txt)
     {
@@ -224,6 +232,15 @@ typedef  enum
     	show_error(msg);
     	g_free(msg);
     	if (name) xmlFree(name);
+    	return 1;
+    }
+
+    /* 1 (et message) si l'adresse n'est pas un entier >= 1 */
+    static int address_invalid(const char *txt)
+    {
+    	if (parse_address(txt) > 0) return 0;
+    	show_error("Adresse invalide : saisissez un nombre entier supérieur à 0 "
+    	           "(l'adresse 0 est réservée à la diffusion DCC).");
     	return 1;
     }
 
@@ -499,6 +516,8 @@ void on_btn_new_clicked()
 		return;
 		}
 
+	strip_entry(ent_ID);
+	strip_entry(ent_add);
 	const gchar *newid = gtk_entry_get_text(ent_ID);
 	gchar *t = g_strstrip(g_strdup(newid));
 	int vide = (t[0] == '\0');
@@ -508,10 +527,15 @@ void on_btn_new_clicked()
 		xmlFreeDoc(doc);
 		return;
 	}
+	if (address_invalid(gtk_entry_get_text(ent_add))) {
+		xmlFreeDoc(doc);
+		return;
+	}
+
 	if (address_conflict(root_element, gtk_entry_get_text(ent_add), NULL)) {
-				xmlFreeDoc(doc);
-				return;
-			}
+		xmlFreeDoc(doc);
+		return;
+	}
 
 	if (find_loco_by_id(root_element, newid) != NULL) {
 		show_error("Cet identifiant existe déjà dans le roster.");
@@ -581,6 +605,8 @@ void on_btn_edit_clicked()
 		return;
 	}
 
+	strip_entry(ent_ID);
+	strip_entry(ent_add);
 	const gchar *newid = gtk_entry_get_text(ent_ID);
 
 	/* refuse un nouvel id deja pris par une AUTRE loco */
@@ -588,6 +614,10 @@ void on_btn_edit_clicked()
 	if (other != NULL && other != loco) {
 		show_error("Cet identifiant existe déjà dans le roster.");
 		g_print("edit: l'id '%s' existe deja\n", newid);
+		xmlFreeDoc(doc);
+		return;
+	}
+	if (address_invalid(gtk_entry_get_text(ent_add))) {
 		xmlFreeDoc(doc);
 		return;
 	}
