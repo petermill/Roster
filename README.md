@@ -19,6 +19,7 @@ does not know about (sound labels, groups, key/value pairs, ...) are kept untouc
 - **Import CS**: compares the Command Station database (`database.cur`) with the roster, shows a report **without
   writing anything**, then applies it if you click *Apply* (see below).
 - **Aiguillages** page: the list of turnouts announced to Engine Driver, stored in `turnouts.xml` (see below).
+- **Loco address** The loco address must be a whole number of 1 or more (0 is the DCC broadcast address) and must not already be used by another loco; the message names the conflicting loco.
 
 ## Dependencies
 
