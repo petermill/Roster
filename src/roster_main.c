@@ -32,8 +32,7 @@
 #include "GTK_pointer.h"
 #include "turnouts_page.h"
 
-char *roster = "../../roster.xml";
-
+char *roster = "/home/pierre/train/Roster_data/roster.xml";
 
 GtkEntry *list_func_entry[29];
 GtkSwitch *list_func_switch[29];
