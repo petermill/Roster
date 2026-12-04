@@ -23,6 +23,7 @@
 #include <libxml/tree.h>
 
 #include "cs-import.h"
+#include "load_function.h"
 
 extern char *roster;
 extern GtkListStore *lst_store_loco_info;
@@ -79,6 +80,8 @@ static gboolean show_report(const char *text, gboolean can_apply)
 
 void on_btn_import_clicked()
 {
+	Clean_parameters_pan();
+
 	char *db = choose_database();
 	if (!db) return;
 

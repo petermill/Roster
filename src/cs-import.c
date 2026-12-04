@@ -211,6 +211,16 @@ static rloco_t *address_used_by_other(rloco_t *r, int nr, int addr, rloco_t *sel
     return NULL;
 }
 
+/* retire les espaces et tabulations au debut et a la fin */
+static void trim_inplace(char *s)
+{
+    char *p = s;
+    while (*p == ' ' || *p == '\t') p++;
+    if (p != s) memmove(s, p, strlen(p) + 1);
+    size_t n = strlen(s);
+    while (n > 0 && (s[n-1] == ' ' || s[n-1] == '\t')) s[--n] = '\0';
+}
+
 void cs_import_plan(xmlNodePtr root, cs_import_t *imp)
 {
     xmlNodePtr nodes[ROSTER_MAX_NODES];
@@ -231,6 +241,7 @@ void cs_import_plan(xmlNodePtr root, cs_import_t *imp)
 
     for (int i = 0; i < imp->count; i++) {
         cs_loco_t *c = &imp->loco[i];
+        trim_inplace(c->name);
         rloco_t *m = NULL;
         imp->note[i][0] = '\0';
         imp->target[i] = NULL;
@@ -337,6 +348,18 @@ void cs_import_plan(xmlNodePtr root, cs_import_t *imp)
             imp->action[i] = IMP_ADD;
         }
     }
+
+    /* adresse 0 : jamais ecrite dans le roster (diffusion DCC) */
+        for (int i = 0; i < imp->count; i++) {
+            if (imp->loco[i].addr == 0 &&
+                (imp->action[i] == IMP_UPDATE ||
+                 imp->action[i] == IMP_LINK   ||
+                 imp->action[i] == IMP_ADD)) {
+                imp->action[i] = IMP_CONFLICT;
+                snprintf(imp->note[i], sizeof(imp->note[i]),
+                         "adresse 0 refusee (reservee a la diffusion DCC) : corrigez-la dans le CS");
+            }
+        }
 
     for (int k = 0; k < nr; k++)
         if (!r[k].matched && imp->n_only_roster < CS_IMPORT_ONLY_MAX) {
